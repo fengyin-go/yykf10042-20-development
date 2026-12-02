@@ -29,3 +29,47 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+
+
+class RoundQueryPayload(BaseModel):
+    waterway: str
+    start: str | None = None
+    end: str | None = None
+    report_id: str | None = None
+
+
+class ReferencePayload(BaseModel):
+    fault_code: str
+    round_id: int
+    remark: str | None = None
+
+
+class RebindPayload(BaseModel):
+    round_id: int
+
+
+class ClaimPayload(BaseModel):
+    inspector: str = "巡检员"
+
+
+class BackfillPayload(BaseModel):
+    measurement_no: str
+    reading: str
+    trigger_retest: bool = False
+
+
+class RetestPayload(BaseModel):
+    report_id: str
+    position: str
+    trigger: str | None = None
+
+
+class RetestSubmitPayload(BaseModel):
+    reading: str
+
+
+class WorkflowResult(BaseModel):
+    ok: bool
+    message: str
+    data: dict[str, Any] | list[Any] | None = None
+    dispatched: bool = False

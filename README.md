@@ -16,7 +16,9 @@
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
 │   ├── app/routers/resource.py  通用查询/导出/登记/动作接口
+│   ├── app/routers/investigation.py  故障调查专用工作流接口
 │   ├── app/services/<key>.py    每个模块独立领域逻辑
+│   ├── app/services/investigation.py  报告轮次/调查引用凭据/待办/实测/复测
 │   ├── app/services/base.py     共享服务骨架
 │   └── app/store.py          内存数据仓库与示例数据
 ├── .gitignore
@@ -77,3 +79,32 @@ npm run dev
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+- `store.edit(module)` 只提交该模块的记录，跨模块写入必须拆成多个顺序执行的 edit 块。
+
+## 故障调查工作流
+
+故障上报（`fault`）与巡检报告（`inspection`）之间通过四个调查域对象建立关系，
+全部接口挂在 `/api/investigation` 前缀下，业务规则在 `app/services/investigation.py`：
+
+| 领域对象 | 存储模块 | 说明 |
+| --- | --- | --- |
+| 报告轮次 | `inspection_round` | 同一报告编号的多轮版本，撤回轮次留档，可反查 |
+| 调查引用凭据 | `investigation_ref` | 确认查询时形成，记录原轮次/原异常位置快照 |
+| 巡检待办 | `inspection_todo` | 原调查实测、巡检复测、改引现场复查、停办 |
+| 现场量测 | `field_measurement` | 按原测量号关联的实测/复测原件，只收一次 |
+
+关键规则：
+
+- `POST /api/investigation/rounds/query` 仅返回时段内**精确同航段、含异常且当前已确认**
+  的轮次；不同航段（如 J20）、上周报告、未确认或无异常轮次一律排除。
+- 原轮次撤回后，旧凭据仍可经 `GET /api/investigation/references/{故障编号}`
+  反查原报告轮次与原异常位置。
+- 调查员确认改引（`references/{id}/rebind`）前，`references/{id}/close` 一律拒绝，
+  巡检复测不能代替改引确认；新版删掉的异常位置不能再派（待办置为「已停办」）。
+- 迟到实测走 `measurements/backfill` 按原测量号回填，同一测量号只收一次；
+  `trigger_retest` 控制由原回填立即触发复测，还是留到改引后与现场复查合办。
+- 复测（`retests`）属于巡检，不改动故障引用；同项已接受复测不重派，
+  改引确认时直接接续为「改引现场复查」；复测实际结果回送凭据留痕。
+
+故障上报页面底部为调查面板（查询/建凭据/改引/结案），巡检报告页面底部为
+待办与现场量测面板（凭据检索待办/领取/回填/复测/原件清单）。
